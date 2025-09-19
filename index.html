@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Seguimiento de Ausencias de Enfermería del Niño y el Adolescente</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #e5e7eb;
+        }
+        .container {
+            max-width: 1200px;
+        }
+        .card {
+            background-color: #ffffff;
+            border-radius: 16px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        input[type="text"] {
+            border-radius: 12px;
+            border: 1px solid #d1d5db;
+            padding: 12px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+        input[type="text"]:focus {
+            border-color: #2563eb;
+            outline: none;
+        }
+        .btn {
+            border-radius: 12px;
+            padding: 12px 24px;
+            font-weight: 600;
+            transition: background-color 0.3s, transform 0.1s;
+        }
+        .btn-primary {
+            background-color: #2563eb;
+            color: #ffffff;
+        }
+        .btn-primary:hover {
+            background-color: #1e40af;
+        }
+        .btn-danger {
+            background-color: #ef4444;
+            color: #ffffff;
+        }
+        .btn-danger:hover {
+            background-color: #dc2626;
+        }
+        .btn:active {
+            transform: scale(0.98);
+        }
+        .toggle-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background-color: #d1d5db;
+            color: #ffffff;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            transition: background-color 0.3s, transform 0.1s;
+            position: relative;
+        }
+        .toggle-btn.absent {
+            background-color: #ef4444;
+        }
+        .toggle-btn:hover {
+            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.2);
+        }
+        .toggle-btn.has-details::after {
+            content: '';
+            position: absolute;
+            top: -2px;
+            right: -2px;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #2563eb;
+            border: 1px solid white;
+        }
+        .progress-bar {
+            height: 12px;
+            border-radius: 6px;
+            background-color: #e5e7eb;
+            overflow: hidden;
+        }
+        .progress {
+            height: 100%;
+            border-radius: 6px;
+            transition: width 0.5s ease-in-out, background-color 0.5s ease-in-out;
+        }
+        .progress.low-risk { background-color: #22c55e; }
+        .progress.medium-risk { background-color: #eab308; }
+        .progress.high-risk { background-color: #ef4444; }
+        .delete-btn {
+            width: 36px;
+            height: 36px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            border-radius: 50%;
+            transition: background-color 0.3s;
+        }
+        .delete-btn:hover {
+            background-color: #fca5a5;
+        }
+    </style>
+</head>
+<body class="bg-gray-200 flex items-center justify-center min-h-screen p-4">
+
+    <div class="container card p-8 w-full">
+        <h1 class="text-4xl font-extrabold text-center text-gray-800 mb-2">Seguimiento de Ausencias</h1>
+        <h2 class="text-lg font-medium text-center text-gray-600 mb-6">Enfermería del Niño y el Adolescente</h2>
+        <p class="text-center text-gray-500 mb-6">12 ausencias representan el 20% del total de inasistencias.</p>
+        
+        <!-- Input para agregar estudiante y botón de guardar -->
+        <div class="flex flex-col sm:flex-row items-center gap-4 mb-8">
+            <input type="text" id="studentNameInput" placeholder="Nombre del estudiante" class="flex-1 w-full sm:w-auto">
+            <button id="addStudentBtn" class="btn btn-primary w-full sm:w-auto">Agregar Estudiante</button>
+            <button id="saveDataBtn" class="btn btn-primary w-full sm:w-auto">Guardar Datos</button>
+        </div>
+
+        <!-- Tabla de estudiantes -->
+        <div class="overflow-x-auto rounded-lg shadow-inner">
+            <table class="w-full text-left table-auto">
+                <thead class="bg-gray-100">
+                    <tr class="text-gray-600 uppercase text-sm leading-normal">
+                        <th class="py-3 px-6 text-left">Estudiante</th>
+                        <th class="py-3 px-6 text-center">Ausencias (max 12)</th>
+                        <th class="py-3 px-6 text-center">Detalles</th>
+                        <th class="py-3 px-6 text-center">Porcentaje de Riesgo</th>
+                        <th class="py-3 px-6 text-center"></th>
+                    </tr>
+                </thead>
+                <tbody id="studentTableBody" class="text-gray-600 text-sm font-light">
+                    <!-- Filas de estudiantes se insertarán aquí -->
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Modal para mostrar mensajes -->
+        <div id="messageModal" class="hidden fixed inset-0 z-50 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full flex items-center justify-center">
+            <div class="relative p-8 border w-96 shadow-lg rounded-xl bg-white transform transition-transform duration-300 scale-95">
+                <div class="mt-3 text-center">
+                    <h3 id="modalTitle" class="text-xl leading-6 font-bold text-gray-900 mb-2"></h3>
+                    <div class="mt-2 px-7 py-3">
+                        <p id="modalMessage" class="text-base text-gray-500"></p>
+                    </div>
+                    <div class="mt-4 flex justify-center gap-4">
+                        <button id="confirmBtn" class="hidden btn btn-danger">Eliminar</button>
+                        <button id="closeModalBtn" class="btn btn-primary">Cerrar</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal para detalles de ausencias -->
+        <div id="absenceDetailsModal" class="hidden fixed inset-0 z-50 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full flex items-center justify-center">
+            <div class="relative p-8 border w-[400px] shadow-lg rounded-xl bg-white transform transition-transform duration-300 scale-95">
+                <h3 class="text-xl font-bold text-gray-900 mb-4 text-center">Detalles de Ausencia</h3>
+                <div class="flex flex-col gap-4">
+                    <div>
+                        <label for="absenceDate" class="block text-sm font-medium text-gray-700">Fecha de la Ausencia</label>
+                        <input type="date" id="absenceDate" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50">
+                    </div>
+                    <div>
+                        <label for="reporterName" class="block text-sm font-medium text-gray-700">Nombre del Docente</label>
+                        <input type="text" id="reporterName" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-300 focus:ring focus:ring-indigo-200 focus:ring-opacity-50" placeholder="Nombre completo">
+                    </div>
+                </div>
+                <div class="mt-6 flex justify-end gap-4">
+                    <button id="saveDetailsBtn" class="btn btn-primary">Guardar</button>
+                    <button id="cancelDetailsBtn" class="btn btn-danger">Cancelar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const studentTableBody = document.getElementById('studentTableBody');
+        const studentNameInput = document.getElementById('studentNameInput');
+        const addStudentBtn = document.getElementById('addStudentBtn');
+        const saveDataBtn = document.getElementById('saveDataBtn');
+        const totalDaysToTrack = 12;
+        const totalCourseDays = 60; // 12 absences is 20% of 60 days
+
+        const messageModal = document.getElementById('messageModal');
+        const modalTitle = document.getElementById('modalTitle');
+        const modalMessage = document.getElementById('modalMessage');
+        const closeModalBtn = document.getElementById('closeModalBtn');
+        const confirmBtn = document.getElementById('confirmBtn');
+
+        const absenceDetailsModal = document.getElementById('absenceDetailsModal');
+        const absenceDateInput = document.getElementById('absenceDate');
+        const reporterNameInput = document.getElementById('reporterName');
+        const saveDetailsBtn = document.getElementById('saveDetailsBtn');
+        const cancelDetailsBtn = document.getElementById('cancelDetailsBtn');
+
+        let students = JSON.parse(localStorage.getItem('students')) || [];
+
+        const saveStudents = () => {
+            localStorage.setItem('students', JSON.stringify(students));
+        };
+
+        const showMessageModal = (title, message, isConfirm = false, onConfirm = null) => {
+            modalTitle.textContent = title;
+            modalMessage.textContent = message;
+            if (isConfirm) {
+                confirmBtn.classList.remove('hidden');
+                confirmBtn.onclick = () => {
+                    onConfirm();
+                    messageModal.classList.add('hidden');
+                };
+                closeModalBtn.textContent = 'Cancelar';
+            } else {
+                confirmBtn.classList.add('hidden');
+                closeModalBtn.textContent = 'Cerrar';
+            }
+            messageModal.classList.remove('hidden');
+        };
+
+        closeModalBtn.addEventListener('click', () => {
+            messageModal.classList.add('hidden');
+        });
+
+        cancelDetailsBtn.addEventListener('click', () => {
+            absenceDetailsModal.classList.add('hidden');
+        });
+
+        const deleteStudent = (index) => {
+            showMessageModal(
+                "Confirmar Eliminación",
+                `¿Estás seguro de que quieres eliminar a ${students[index].name}?`,
+                true,
+                () => {
+                    students.splice(index, 1);
+                    saveStudents();
+                    renderStudents();
+                }
+            );
+        };
+
+        const renderStudents = () => {
+            studentTableBody.innerHTML = '';
+            students.forEach((student, studentIndex) => {
+                const row = document.createElement('tr');
+                row.className = 'border-b border-gray-200 hover:bg-gray-100 transition-colors duration-200';
+
+                const nameCell = document.createElement('td');
+                nameCell.className = 'py-4 px-6 text-left whitespace-nowrap font-semibold';
+                nameCell.textContent = student.name;
+                row.appendChild(nameCell);
+
+                const absencesCell = document.createElement('td');
+                absencesCell.className = 'py-4 px-6 text-center';
+                const buttonsContainer = document.createElement('div');
+                buttonsContainer.className = 'flex flex-wrap gap-2 justify-center';
+                
+                for (let i = 0; i < totalDaysToTrack; i++) {
+                    const toggleBtn = document.createElement('div');
+                    toggleBtn.className = `toggle-btn ${student.absences[i] ? 'absent' : ''}`;
+                    toggleBtn.textContent = i + 1;
+                    
+                    toggleBtn.addEventListener('click', () => {
+                        const isCurrentlyAbsent = student.absences[i];
+                        if (!isCurrentlyAbsent) {
+                            absenceDetailsModal.classList.remove('hidden');
+                            absenceDateInput.value = '';
+                            reporterNameInput.value = '';
+
+                            saveDetailsBtn.onclick = () => {
+                                const date = absenceDateInput.value;
+                                const reporter = reporterNameInput.value.trim();
+                                if (date && reporter) {
+                                    if (!student.details) {
+                                        student.details = Array(totalDaysToTrack).fill(null);
+                                    }
+                                    student.details[i] = { date: date, reporter: reporter };
+                                    student.absences[i] = true;
+                                    saveStudents();
+                                    renderStudents();
+                                    absenceDetailsModal.classList.add('hidden');
+                                } else {
+                                    showMessageModal("Datos Faltantes", "Por favor, ingresa la fecha y el nombre del docente.", false);
+                                }
+                            };
+                        } else {
+                            student.absences[i] = false;
+                            if (student.details) {
+                                student.details[i] = null;
+                            }
+                            saveStudents();
+                            renderStudents();
+                        }
+                    });
+                    buttonsContainer.appendChild(toggleBtn);
+                }
+                absencesCell.appendChild(buttonsContainer);
+                row.appendChild(absencesCell);
+                
+                // Columna para mostrar los detalles
+                const detailsCell = document.createElement('td');
+                detailsCell.className = 'py-4 px-6 text-center text-xs';
+                const detailsList = document.createElement('div');
+                detailsList.className = 'flex flex-col items-center gap-1';
+                
+                const absencesWithDetails = student.details ? student.details.filter(d => d !== null) : [];
+
+                if (absencesWithDetails.length > 0) {
+                    absencesWithDetails.forEach(detail => {
+                        const detailItem = document.createElement('p');
+                        detailItem.className = 'text-gray-600 font-medium leading-tight';
+                        detailItem.innerHTML = `
+                            <span class="text-blue-500">&#9632;</span> Fecha: ${detail.date}<br>
+                            Docente: ${detail.reporter}
+                        `;
+                        detailsList.appendChild(detailItem);
+                    });
+                } else {
+                    detailsList.textContent = '—';
+                    detailsList.className += ' text-gray-400';
+                }
+                
+                detailsCell.appendChild(detailsList);
+                row.appendChild(detailsCell);
+
+                const percentageCell = document.createElement('td');
+                percentageCell.className = 'py-4 px-6';
+                const absencesCount = student.absences.filter(Boolean).length;
+                const percentage = (absencesCount / totalDaysToTrack) * 100;
+                
+                const percentageText = document.createElement('p');
+                percentageText.className = 'text-center mb-1 text-sm font-medium';
+                percentageText.textContent = `${(absencesCount / totalCourseDays * 100).toFixed(0)}% de ausentismo`;
+                percentageCell.appendChild(percentageText);
+
+                const progressBarContainer = document.createElement('div');
+                progressBarContainer.className = 'progress-bar';
+                const progressBar = document.createElement('div');
+                
+                let riskClass = '';
+                if (absencesCount >= 9) {
+                    riskClass = 'high-risk';
+                } else if (absencesCount >= 5) {
+                    riskClass = 'medium-risk';
+                } else {
+                    riskClass = 'low-risk';
+                }
+                progressBar.className = `progress ${riskClass}`;
+                progressBar.style.width = `${percentage}%`;
+                
+                progressBarContainer.appendChild(progressBar);
+                percentageCell.appendChild(progressBarContainer);
+                
+                row.appendChild(percentageCell);
+
+                const deleteCell = document.createElement('td');
+                deleteCell.className = 'py-4 px-6 text-center';
+                const deleteBtn = document.createElement('button');
+                deleteBtn.className = 'delete-btn text-gray-500 hover:text-red-500 transition-colors duration-200';
+                deleteBtn.innerHTML = `
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.013 21H7.987a2 2 0 01-1.92-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                    </svg>
+                `;
+                deleteBtn.addEventListener('click', () => {
+                    deleteStudent(studentIndex);
+                });
+                deleteCell.appendChild(deleteBtn);
+                row.appendChild(deleteCell);
+
+                studentTableBody.appendChild(row);
+            });
+        };
+
+        addStudentBtn.addEventListener('click', () => {
+            const name = studentNameInput.value.trim();
+            if (name) {
+                const existingStudent = students.find(s => s.name.toLowerCase() === name.toLowerCase());
+                if (existingStudent) {
+                    showMessageModal("Estudiante Existente", "Este estudiante ya ha sido agregado.");
+                } else {
+                    students.push({
+                        name: name,
+                        absences: Array(totalDaysToTrack).fill(false),
+                        details: Array(totalDaysToTrack).fill(null)
+                    });
+                    saveStudents();
+                    renderStudents();
+                    studentNameInput.value = '';
+                }
+            }
+        });
+
+        saveDataBtn.addEventListener('click', () => {
+            saveStudents();
+            showMessageModal("Datos Guardados", "La información de los estudiantes se ha guardado exitosamente en tu navegador.");
+        });
+
+        renderStudents();
+    </script>
+</body>
+</html>
